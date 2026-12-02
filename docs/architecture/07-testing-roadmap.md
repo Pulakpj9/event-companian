@@ -67,20 +67,22 @@ Capture p50/p95/p99 latency, error rate, database locks/connections and queue la
 
 ## 5. Implementation phases
 
+See the [project progress tracker](../project-progress/tracker.json) for phase and task status. The opt-in dashboard refreshes from this file. Keep it current when adding work or changing status.
+
 ### Foundation
 
 Deliverables:
 
 - Node.js 24 LTS and strict TypeScript, with Fastify API and worker entry points in one npm package. Pin the toolchain, commit the lockfile and enforce module boundaries in CI.
 - Kysely and `pg` baseline with versioned migrations, plus one schema-backed API and worker path that prove the stack works together.
-- Identity/OIDC and organisation membership
-- RBAC and policy evaluator
-- PostgreSQL schema/migrations
+- Identity/OIDC and organisation membership. [Personal settings](../implementation-plans/2026-11-21-foundation-profile-consent.md) and [privacy request intake](../implementation-plans/2026-11-21-foundation-privacy-intake.md) are implemented. [Private privacy operator review](../implementation-plans/2026-11-21-foundation-privacy-review.md) is implemented. Provider onboarding, notice approval and privacy request fulfillment remain pending.
+- RBAC and policy evaluator. Team invitation listing and revocation, privileged workspace MFA enforcement, the encrypted invitation outbox, restricted expiry cleanup and the opt-in HTTPS gateway worker are implemented. Live invitation delivery requires a deployed gateway, an approved mail provider and worker activation. B2B client challenge handling and live provider onboarding remain open. [Invitation delivery runbook](../runbooks/foundation-invitation-expiry.md)
+- PostgreSQL migrations are implemented through revision 017. The CI integration suite covers the staged invitation upgrade and repeat runs. A separate local rehearsal verified recovery from a logical backup. [Release regression plan](../implementation-plans/2026-11-24-foundation-release-regressions.md) · [Restore runbook](../runbooks/foundation-postgres-restore.md)
 - Audit/outbox/inbox infrastructure includes the [Razorpay provider inbox](../implementation-plans/2026-11-21-foundation-provider-inbox.md). Payment reconciliation and additional internal consumers remain separate.
-- Localisation/currency/money primitives delivered in the [Foundation money and localization slice](../implementation-plans/2026-11-20-foundation-money-localization.md). Configurable, versioned commercial rules remain a separate Foundation deliverable.
+- Localisation, currency and money primitives are implemented. [Foundation money and localization slice](../implementation-plans/2026-11-20-foundation-money-localization.md)
 - [PostgreSQL outbox leasing](../implementation-plans/2026-11-20-foundation-durable-jobs.md) and an [internal public search projection](../implementation-plans/2026-11-20-foundation-search.md). [Public search API and Discovery consumer inbox](../implementation-plans/2026-11-21-foundation-discovery-consumer.md) are implemented. [Event publisher wiring](../implementation-plans/2026-11-21-foundation-event-publishing.md) is implemented. Marketplace publishing remains pending.
 - [Fixed-fee commercial preview](../implementation-plans/2026-11-20-foundation-commercial-preview.md). [Persistent fixed-fee authoring and audited approval](../implementation-plans/2026-11-21-foundation-commercial-authoring.md) use a private operator command. Market scope, platform admin integration and checkout wiring remain future work.
-- Observability and CI/CD
+- Runtime metrics, alert rules, Grafana configuration, staging preflights and CI checks are implemented. Hosted collection, Grafana import, threshold tuning and paging remain open. [Monitoring runbook](../runbooks/foundation-monitoring.md)
 
 Exit:
 

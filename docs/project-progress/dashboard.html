@@ -1,0 +1,296 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Companion · Project progress</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page-text: var(--foreground, light-dark(#18222f, #e8eef7));
+  --subtle: var(--muted-foreground, light-dark(#59667a, #a9b6c8));
+  --panel: var(--card, light-dark(#f2f5f8, #17212d));
+  --line: var(--border, light-dark(#cbd5e1, #344256));
+  --done: var(--success, light-dark(#13735d, #63d7ad));
+  --active: var(--info, light-dark(#235dcc, #82aaff));
+  --waiting: var(--muted-foreground, light-dark(#69788d, #94a3b8));
+  --focus: var(--ring, var(--active));
+  --round: var(--radius, 14px);
+  font-family: var(--font-sans, 'Segoe UI', system-ui, sans-serif);
+  color: var(--page-text);
+}
+* { box-sizing: border-box; }
+body { max-width: 1056px; margin: 26px auto; padding-inline: 20px; font-size: 14px; }
+main { display: grid; gap: 16px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(26px, 5vw, 38px); font-weight: 720; letter-spacing: -.055em; line-height: 1.05; }
+h2 { font-size: 16px; letter-spacing: -.018em; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .45; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.header, .section-title, .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { font-size: 12px; color: var(--subtle); margin-bottom: 6px; }
+.panel { border: 1px solid var(--line); border-radius: var(--round); padding: 16px; background: var(--panel); min-width: 0; }
+.overview { display: grid; grid-template-columns: 116px minmax(0, 1fr); align-items: center; gap: 20px; }
+.ring { width: 110px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--done) var(--done-stop, 0%), var(--active) 0 var(--active-stop, 0%), var(--line) 0); }
+.ring-core { border-radius: 50%; background: var(--panel); width: 85px; aspect-ratio: 1; display: grid; place-items: center; font-size: 27px; font-weight: 720; letter-spacing: -.06em; }
+.overview-copy { display: grid; gap: 6px; }
+.muted, #feedback { color: var(--subtle); }
+#feedback { font-size: 12px; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.stat, .phase, .action { background: transparent; border: 1px solid var(--line); border-radius: 8px; }
+.stat { display: grid; text-align: left; gap: 3px; padding: 8px 10px; }
+.stat strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.stat span, .tag { font-size: 12px; }
+.stat[aria-pressed=true], .phase[aria-pressed=true] { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
+.completed { --status-color: var(--done); }
+.in_progress { --status-color: var(--active); }
+.pending { --status-color: var(--waiting); }
+.stat span::before, .tag::before { display: inline-block; content: ''; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: var(--status-color); }
+.action { min-height: 34px; padding: 5px 10px; white-space: nowrap; }
+.action:hover:not(:disabled), .stat:hover, .phase:hover { border-color: var(--focus); }
+.phases { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
+.phase { padding: 8px 10px; text-align: left; display: grid; gap: 6px; }
+.phase-line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.phase-line span:first-child { font-weight: 600; }
+.count { color: var(--subtle); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar { height: 5px; overflow: hidden; border-radius: 99px; background: var(--line); display: flex; }
+.bar i { background: var(--status-color); }
+.bar .pending { background: transparent; }
+.toolbar { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr); gap: 7px; margin-top: 11px; }
+.toolbar :is(input, select) { min-width: 0; min-height: 35px; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; }
+#task-list { margin-top: 10px; }
+details { border-top: 1px solid var(--line); }
+summary { cursor: pointer; padding: 9px 2px; list-style: none; display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: 7px; }
+summary::-webkit-details-marker { display: none; }
+summary::before { content: '›'; color: var(--subtle); font-size: 18px; }
+details[open] summary::before { transform: rotate(90deg); }
+.task-title { font-weight: 600; overflow-wrap: anywhere; }
+.tag { white-space: nowrap; }
+.task-detail { color: var(--subtle); padding: 0 0 12px 21px; line-height: 1.5; }
+.task-detail span { display: block; font-weight: 600; margin-bottom: 3px; }
+.pager { border-top: 1px solid var(--line); padding-top: 9px; }
+.pager div { display: flex; gap: 5px; }
+#empty { padding: 14px 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 560px) {
+  body { margin: 13px auto; padding-inline: 8px; }
+  main { gap: 10px; }
+  .panel { padding: 13px; }
+  .overview { grid-template-columns: 1fr; gap: 8px; }
+  .ring { width: 74px; }
+  .ring-core { width: 58px; font-size: 20px; }
+  .phases { grid-template-columns: 1fr; }
+  .toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .toolbar input { grid-column: 1 / -1; }
+  .tag { font-size: 11px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="header">
+    <div><p class="brand">Companion</p><h1>Project progress</h1></div>
+    <button class="action" id="refresh" type="button">Refresh</button>
+  </header>
+  <p id="feedback" role="status">Loading tracker…</p>
+  <section class="panel overview" aria-labelledby="overall-title">
+    <div class="ring" id="ring" aria-hidden="true"><span class="ring-core" id="percent">–</span></div>
+    <div class="overview-copy">
+      <h2 id="overall-title">Overall completion</h2>
+      <p class="muted" id="total">Waiting for tracker data</p>
+      <div class="stats" aria-label="Filter tasks by status">
+        <button class="stat completed" data-status="completed" aria-pressed="false" type="button"><strong>–</strong><span>Completed</span></button>
+        <button class="stat in_progress" data-status="in_progress" aria-pressed="false" type="button"><strong>–</strong><span>In progress</span></button>
+        <button class="stat pending" data-status="pending" aria-pressed="false" type="button"><strong>–</strong><span>Pending</span></button>
+      </div>
+    </div>
+  </section>
+  <section class="panel" aria-labelledby="phase-title">
+    <div class="section-title"><h2 id="phase-title">Progress by phase</h2><small class="muted">Completed / total</small></div>
+    <div class="phases" id="phases"></div>
+  </section>
+  <section class="panel" aria-labelledby="tasks-title">
+    <div class="section-title"><h2 id="tasks-title">Tracked tasks</h2><small class="muted" id="matches" aria-live="polite"></small></div>
+    <div class="toolbar">
+      <label class="sr-only" for="search">Search tasks</label><input type="search" id="search" placeholder="Search tasks">
+      <label class="sr-only" for="phase-filter">Filter by phase</label><select id="phase-filter"><option value="">All phases</option></select>
+      <label class="sr-only" for="status-filter">Filter by status</label><select id="status-filter">
+        <option value="">All statuses</option><option value="in_progress">In progress</option><option value="pending">Pending</option><option value="completed">Completed</option>
+      </select>
+    </div>
+    <div id="task-list"></div>
+    <p class="muted" id="empty" hidden></p>
+    <div class="pager" id="pager" hidden><small class="muted" id="page-number"></small><div>
+      <button class="action" id="previous" type="button">Previous</button><button class="action" id="next" type="button">Next</button>
+    </div></div>
+  </section>
+</main>
+<!-- PROGRESS_SNAPSHOT -->
+<script nonce="%%DASHBOARD_NONCE%%">
+(() => {
+  const byId = id => document.getElementById(id);
+  const phaseFilter = byId('phase-filter');
+  const statusFilter = byId('status-filter');
+  const search = byId('search');
+  const list = byId('task-list');
+  const phases = byId('phases');
+  const stats = [...document.querySelectorAll('.stat')];
+  const feedback = byId('feedback');
+  const refreshButton = byId('refresh');
+  const labels = { completed: 'Completed', in_progress: 'In progress', pending: 'Pending' };
+  const order = { in_progress: 0, pending: 1, completed: 2 };
+  const pageSize = 6;
+  let data;
+  let signature;
+  let page = 0;
+  let loading = false;
+
+  function element(tag, classes, text) {
+    const node = document.createElement(tag);
+    if (classes) node.className = classes;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function counts(tasks) {
+    const result = { completed: 0, in_progress: 0, pending: 0, total: tasks.length };
+    for (const task of tasks) result[task.status]++;
+    return result;
+  }
+
+  function fraction(count, total) { return total ? 100 * count / total : 0; }
+
+  function renderOverview() {
+    const all = counts(data.tasks);
+    const percentage = Math.round(fraction(all.completed, all.total));
+    byId('percent').textContent = percentage + '%';
+    byId('total').textContent = `${all.completed} of ${all.total} tracked tasks complete (${percentage}%)`;
+    byId('ring').style.setProperty('--done-stop', fraction(all.completed, all.total) + '%');
+    byId('ring').style.setProperty('--active-stop', fraction(all.completed + all.in_progress, all.total) + '%');
+    for (const stat of stats) stat.querySelector('strong').textContent = all[stat.dataset.status];
+
+    const selection = phaseFilter.value;
+    phaseFilter.replaceChildren(new Option('All phases', ''));
+    phases.replaceChildren();
+    const grouped = new Map(data.phases.map(phase => [phase.id, []]));
+    for (const task of data.tasks) grouped.get(task.phase).push(task);
+    for (const phase of data.phases) {
+      phaseFilter.add(new Option(phase.name, phase.id));
+      const count = counts(grouped.get(phase.id));
+      const button = element('button', 'phase');
+      button.type = 'button';
+      button.dataset.phase = phase.id;
+      button.setAttribute('aria-label', `${phase.name}: ${count.completed} completed, ${count.in_progress} in progress, ${count.pending} pending`);
+      const caption = element('span', 'phase-line');
+      caption.append(element('span', '', phase.name), element('span', 'count', `${count.completed} / ${count.total}`));
+      const bar = element('span', 'bar');
+      bar.setAttribute('aria-hidden', 'true');
+      for (const status of Object.keys(labels)) {
+        const segment = element('i', status);
+        segment.style.width = fraction(count[status], count.total) + '%';
+        bar.append(segment);
+      }
+      button.append(caption, bar);
+      phases.append(button);
+    }
+    phaseFilter.value = grouped.has(selection) ? selection : '';
+  }
+
+  function renderTasks() {
+    if (!data) return;
+    const names = new Map(data.phases.map(phase => [phase.id, phase.name]));
+    const query = search.value.trim().toLowerCase();
+    const found = data.tasks.filter(task =>
+      (!phaseFilter.value || task.phase === phaseFilter.value) &&
+      (!statusFilter.value || task.status === statusFilter.value) &&
+      (!query || `${task.title} ${task.summary} ${names.get(task.phase)}`.toLowerCase().includes(query)))
+      .sort((first, second) => order[first.status] - order[second.status]);
+    const totalPages = Math.max(1, Math.ceil(found.length / pageSize));
+    page = Math.max(0, Math.min(page, totalPages - 1));
+    const open = new Set([...list.querySelectorAll('details[open]')].map(row => row.dataset.id));
+    const focusId = document.activeElement?.closest('details')?.dataset.id;
+    const rows = found.slice(page * pageSize, (page + 1) * pageSize).map(task => {
+      const row = element('details');
+      row.dataset.id = task.id;
+      row.open = open.has(task.id);
+      const caption = element('summary');
+      caption.append(element('span', 'task-title', task.title), element('span', 'tag ' + task.status, labels[task.status]));
+      const detail = element('div', 'task-detail');
+      detail.append(element('span', '', names.get(task.phase)), document.createTextNode(task.summary));
+      row.append(caption, detail);
+      return row;
+    });
+    list.replaceChildren(...rows);
+    rows.find(row => row.dataset.id === focusId)?.querySelector('summary')?.focus();
+    for (const stat of stats) stat.setAttribute('aria-pressed', String(stat.dataset.status === statusFilter.value));
+    for (const button of phases.children) button.setAttribute('aria-pressed', String(button.dataset.phase === phaseFilter.value));
+    byId('matches').textContent = `${found.length} ${found.length === 1 ? 'task' : 'tasks'}`;
+    byId('empty').hidden = found.length > 0;
+    byId('empty').textContent = data.tasks.length ? 'No tasks match these filters.' : 'No tasks have been added.';
+    byId('pager').hidden = totalPages === 1;
+    byId('page-number').textContent = `Page ${page + 1} of ${totalPages}`;
+    byId('previous').disabled = page === 0;
+    byId('next').disabled = page >= totalPages - 1;
+  }
+
+  function apply(tracker) {
+    const nextSignature = JSON.stringify(tracker);
+    if (nextSignature === signature) return;
+    signature = nextSignature;
+    data = tracker;
+    renderOverview();
+    renderTasks();
+  }
+
+  function filter() { page = 0; renderTasks(); }
+  for (const stat of stats) stat.addEventListener('click', () => {
+    statusFilter.value = statusFilter.value === stat.dataset.status ? '' : stat.dataset.status;
+    filter();
+  });
+  phases.addEventListener('click', event => {
+    const selected = event.target.closest('button[data-phase]')?.dataset.phase;
+    if (!selected) return;
+    phaseFilter.value = phaseFilter.value === selected ? '' : selected;
+    filter();
+  });
+  search.addEventListener('input', filter);
+  phaseFilter.addEventListener('change', filter);
+  statusFilter.addEventListener('change', filter);
+  byId('previous').addEventListener('click', () => { page--; renderTasks(); });
+  byId('next').addEventListener('click', () => { page++; renderTasks(); });
+
+  async function refresh() {
+    if (loading) return;
+    loading = true;
+    refreshButton.disabled = true;
+    try {
+      const response = await fetch('/api/v1/project-progress', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      if (!response.ok) throw new Error('Tracker unavailable');
+      apply(await response.json());
+      if (feedback.textContent !== 'Live updates every 15 seconds while open') feedback.textContent = 'Live updates every 15 seconds while open';
+    } catch {
+      feedback.textContent = data ? 'Refresh unavailable. Showing the last loaded tasks.' : 'Tracker unavailable. Try Refresh.';
+    } finally {
+      loading = false;
+      refreshButton.disabled = false;
+    }
+  }
+
+  const snapshot = byId('progress-snapshot');
+  if (snapshot) {
+    apply(JSON.parse(snapshot.textContent));
+    feedback.textContent = 'Repository snapshot';
+    refreshButton.hidden = true;
+  } else {
+    refreshButton.addEventListener('click', refresh);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) void refresh(); });
+    setInterval(() => { if (!document.hidden) void refresh(); }, 15000);
+    void refresh();
+  }
+})();
+</script>
+</body>
+</html>

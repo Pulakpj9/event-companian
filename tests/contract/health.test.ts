@@ -12,10 +12,24 @@ it('serves both health probes and documents their response schemas', async () =>
     const ready = await app.inject('/health/ready');
     expect(ready.statusCode).toBe(200);
     expect(ready.json()).toEqual({ status: 'ready' });
-    expect(app.swagger()).toMatchObject({ paths: {
-      '/health/live': { get: { responses: { 200: expect.anything() } } },
-      '/health/ready': { get: { responses: { 200: expect.anything(), 503: expect.anything() } } },
-    } });
+    expect((await app.inject('/docs/')).statusCode).toBe(404);
+    expect((await app.inject('/docs/json')).statusCode).toBe(404);
+    expect((await app.inject('/project-progress')).statusCode).toBe(404);
+    expect((await app.inject('/api/v1/project-progress')).statusCode).toBe(404);
+    const spec = app.swagger();
+    expect(spec.paths).toMatchObject({
+      '/health/live': { get: {
+        description: expect.stringContaining('Liveness probe'),
+        responses: { 200: { description: expect.any(String) } },
+      } },
+      '/health/ready': { get: {
+        description: expect.stringContaining('Readiness probe'),
+        responses: {
+          200: { description: expect.stringContaining('PostgreSQL') },
+          503: { description: expect.stringContaining('missing') },
+        },
+      } },
+    });
   } finally {
     await app.close();
   }

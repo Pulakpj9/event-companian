@@ -8,6 +8,8 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    env:
+      CONTAINER_IMAGE: companion-backend:ci-${{ github.run_id }}-${{ github.run_attempt }}
     services:
       postgres:
         image: postgres:18
@@ -37,5 +39,36 @@ jobs:
       - run: npm run test:contract
       - run: npm run test:integration
         env:
-          TEST_DATABASE_URL: postgresql://companion_test:isolated_ci_only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/companion_test
+          TEST_DATABASE_URL: postgresql://companion_test:isolated_ci_only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/companion_test
       - run: npm audit --audit-level=high
+      - name: Build and smoke container image
+        timeout-minutes: 20
+        env:
+          CONTAINER_POSTGRES_ID: ${{ job.services.postgres.id }}
+          CONTAINER_DB_PORT: ${{ job.services.postgres.ports['5432'] }}
+          CONTAINER_DB_USER: companion_test
+          CONTAINER_DB_PASSWORD: isolated_ci_only
+        run: bash tools/ci/container-smoke.sh
+      # Report-only: findings never fail the job, but scanner, DB or upload errors still do.
+      - name: Scan container image for vulnerabilities
+        timeout-minutes: 10
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_IMAGE_SRC: docker
+        with:
+          scan-type: image
+          image-ref: ${{ env.CONTAINER_IMAGE }}
+          scanners: vuln
+          format: json
+          output: ${{ runner.temp }}/trivy-image-report.json
+          exit-code: '0'
+          version: v0.70.0
+          cache: 'false'
+      - name: Upload image vulnerability report
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-image-report-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/trivy-image-report.json
+          if-no-files-found: error
+          retention-days: 7

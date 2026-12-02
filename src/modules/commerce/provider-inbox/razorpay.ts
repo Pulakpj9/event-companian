@@ -5,9 +5,9 @@ import type { Static } from 'typebox';
 
 const maxBodyBytes = 128 * 1024;
 export const webhookBodyLimit = maxBodyBytes;
-const events = ['payment.authorized', 'payment.captured', 'payment.failed'] as const;
-type EventType = typeof events[number];
-const eventTypes: ReadonlySet<string> = new Set(events);
+export const supportedPaymentEvents = ['payment.authorized', 'payment.captured', 'payment.failed'] as const;
+type EventType = typeof supportedPaymentEvents[number];
+const eventTypes: ReadonlySet<string> = new Set(supportedPaymentEvents);
 const accountPattern = /^acc_[A-Za-z0-9]{1,64}$/;
 export const deliveryIdPattern = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -22,8 +22,8 @@ export function readRazorpayInboxConfig(env: NodeJS.ProcessEnv) {
   return { accountId, secrets: previous ? [secret, previous] : [secret] };
 }
 
-const envelope = Type.Object({ account_id: Type.String(), entity: Type.Literal('event'), event: Type.String() });
-const schema = Type.Object({
+export const razorpayEventEnvelope = Type.Object({ account_id: Type.String(), entity: Type.Literal('event'), event: Type.String() });
+export const razorpayPaymentPayload = Type.Object({
   created_at: Type.Integer({ minimum: 0, maximum: 253402300799 }),
   payload: Type.Object({ payment: Type.Object({ entity: Type.Object({
     id: Type.String({ pattern: '^pay_[A-Za-z0-9]{1,64}$' }),
@@ -69,12 +69,12 @@ export function decodeRazorpayWebhook(
   let data: unknown;
   try { data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)); }
   catch { return { status: 'invalid' }; }
-  if (!Value.Check(envelope, data)) return { status: 'invalid' };
+  if (!Value.Check(razorpayEventEnvelope, data)) return { status: 'invalid' };
   if (data.account_id !== config.accountId) return { status: 'unauthorized' };
   if (!eventTypes.has(data.event)) return { status: 'ignored' };
-  if (typeof eventId !== 'string' || !deliveryIdPattern.test(eventId) || !Value.Check(schema, data)) return { status: 'invalid' };
+  if (typeof eventId !== 'string' || !deliveryIdPattern.test(eventId) || !Value.Check(razorpayPaymentPayload, data)) return { status: 'invalid' };
 
-  const payment = (data as Static<typeof schema>).payload.payment.entity;
+  const payment = (data as Static<typeof razorpayPaymentPayload>).payload.payment.entity;
   if (data.event !== 'payment.' + payment.status) return { status: 'invalid' };
   return { status: 'accepted', observation: {
     accountId: config.accountId, eventId, digest: createHash('sha256').update(body).digest('hex'),

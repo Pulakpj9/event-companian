@@ -5,7 +5,7 @@
 ### Authentication
 
 - OIDC identity provider
-- MFA for organiser admin, finance and super-admin roles
+- Workspace owner, Admin and Finance access requires provider-attested MFA. Custom grants for team management, finance view, refund approval and event exports also require it. Identity checks current membership at resource authorization. Workspace creation and accepting a privileged invitation require the same assurance. Platform super-admin MFA remains part of the separate operator rollout.
 - Secure refresh rotation and session revocation
 - Step-up authentication for sensitive actions
 - Lockout/rate limiting and suspicious login detection

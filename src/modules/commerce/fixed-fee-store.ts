@@ -7,7 +7,7 @@ import type { PlatformDatabase } from '../../platform/database.js';
 
 type Database = Kysely<PlatformDatabase>;
 type VersionKey = Pick<FixedFeeVersion, 'id' | 'version'>;
-type PreviewInput = Parameters<typeof resolveFixedFee>[1];
+type LookupInput = Parameters<typeof resolveFixedFee>[1];
 
 export async function draftFixedFee(db: Database, rule: Omit<FixedFeeVersion, 'status'>) {
   resolveFixedFee([{ ...rule, status: 'draft' }], {
@@ -27,7 +27,7 @@ export async function approveFixedFee(db: Database, key: VersionKey) {
   return result.rows[0]!.approved;
 }
 
-export async function previewFixedFee(db: Database, input: PreviewInput, draft?: VersionKey) {
+async function lookupFixedFee(db: Database, input: LookupInput, draft?: VersionKey) {
   if (!Number.isSafeInteger(input.at)) throw new RangeError('Use an epoch millisecond instant.');
   const at = String(input.at);
   const query = db.withSchema('public').selectFrom('commercial_fixed_fee_versions').selectAll()
@@ -54,4 +54,12 @@ export async function previewFixedFee(db: Database, input: PreviewInput, draft?:
     effectiveUntil: row.effective_until === null ? null : Number(row.effective_until),
     status: row.approved_at ? 'approved' : 'draft',
   })), input, draft ? 'preview' : 'approved');
+}
+
+export function approvedFixedFee(db: Database, input: LookupInput) {
+  return lookupFixedFee(db, input);
+}
+
+export function previewFixedFee(db: Database, input: LookupInput, draft?: VersionKey) {
+  return lookupFixedFee(db, input, draft);
 }

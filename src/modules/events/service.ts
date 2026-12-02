@@ -3,6 +3,7 @@ import type { Kysely, Selectable, Transaction } from 'kysely';
 import type { PlatformDatabase } from '../../platform/database.js';
 import { parseZonedEventTime } from '../../shared/values/event-time.js';
 import { consumePublicDocumentChange } from '../discovery/consumer.js';
+import type { WorkspaceActor } from '../identity/access.js';
 import type { createIdentityService } from '../identity/service.js';
 import type { EventTables } from './tables.js';
 
@@ -59,25 +60,25 @@ export function createEventsService(
   }
 
   return {
-    async create(organisationId: string, actor: string, draft: Draft) {
+    async create(organisationId: string, actor: WorkspaceActor, draft: Draft) {
       const details = schedule(draft);
       return db.transaction().execute(async tx => {
         await identity.requireOrganisationPermission(tx, organisationId, actor, 'events.edit');
         const created = await tx.insertInto('events').values({
           ...details, id: randomUUID(), organisation_id: organisationId, status: 'draft', revision: 1,
         }).returningAll().executeTakeFirstOrThrow();
-        await audit(tx, created, actor, 'created');
+        await audit(tx, created, actor.userId, 'created');
         return view(created);
       });
     },
-    async get(id: string, actor: string) {
+    async get(id: string, actor: WorkspaceActor) {
       return db.transaction().execute(async tx => {
         const initial = await find(tx, id);
         await identity.requireOrganisationPermission(tx, initial.organisation_id, actor, 'events.view');
         return view(await find(tx, id));
       });
     },
-    async edit(id: string, actor: string, expectedRevision: number, draft: Partial<Draft>) {
+    async edit(id: string, actor: WorkspaceActor, expectedRevision: number, draft: Partial<Draft>) {
       return db.transaction().execute(async tx => {
         const initial = await find(tx, id);
         await identity.requireOrganisationPermission(tx, initial.organisation_id, actor, 'events.edit');
@@ -94,11 +95,11 @@ export function createEventsService(
           ? schedule({ title, summary, startsAt: draft.startsAt, endsAt: draft.endsAt, timeZone: draft.timeZone })
           : { title, summary };
         const revised = await update(tx, event, details);
-        await audit(tx, revised, actor, 'edited');
+        await audit(tx, revised, actor.userId, 'edited');
         return view(revised);
       });
     },
-    async publish(id: string, actor: string, status: Event['status']) {
+    async publish(id: string, actor: WorkspaceActor, status: Event['status']) {
       return db.transaction().execute(async tx => {
         const initial = await find(tx, id);
         await identity.requireOrganisationPermission(tx, initial.organisation_id, actor, 'events.manage');
@@ -106,7 +107,7 @@ export function createEventsService(
         if (event.status === status) return view(event);
         const revised = await update(tx, event, { status });
         const isPublic = status === 'published';
-        await audit(tx, revised, actor, isPublic ? 'published' : 'unpublished');
+        await audit(tx, revised, actor.userId, isPublic ? 'published' : 'unpublished');
         const result = await consumePublicDocumentChange(tx, {
           type: 'discovery.public_document_changed.v1', eventId: randomUUID(), kind: 'event',
           documentId: id, revision: revised.revision, document: isPublic ? { title: revised.title, summary: revised.summary } : null,

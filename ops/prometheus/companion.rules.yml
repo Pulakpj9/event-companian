@@ -1,0 +1,85 @@
+# Prometheus alerting rules for the Companion Foundation runtime.
+#
+# Scrape job names are fixed conventions; configure the collector with
+# job_name "companion-api" for API_METRICS_PORT and job_name
+# "companion-worker" for WORKER_METRICS_PORT. See
+# docs/runbooks/foundation-monitoring.md for the full setup.
+#
+# Thresholds are pilot warnings, not production SLOs. Missing telemetry is
+# treated as a scrape or configuration incident, never as proof of health.
+
+groups:
+  - name: companion-foundation
+    rules:
+      - alert: CompanionApiScrapeTargetDown
+        expr: up{job="companion-api"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: Companion API metrics scrape target is down
+          description: Prometheus has failed to scrape a companion-api target for more than 5 minutes. The API process, its loopback metrics listener, or the path between them may be unavailable.
+          runbook: docs/runbooks/foundation-monitoring.md#companionapiscrapetargetdown
+
+      - alert: CompanionWorkerScrapeTargetDown
+        expr: up{job="companion-worker"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: worker
+        annotations:
+          summary: Companion worker metrics scrape target is down
+          description: Prometheus has failed to scrape a companion-worker target for more than 5 minutes. The worker process, its loopback metrics listener, or the path between them may be unavailable.
+          runbook: docs/runbooks/foundation-monitoring.md#companionworkerscrapetargetdown
+
+      - alert: CompanionApiScrapeJobMissing
+        expr: absent(up{job="companion-api"})
+        for: 5m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: No companion-api scrape series exist
+          description: Prometheus has no up series for the companion-api job for more than 5 minutes. Check the scrape job name, relabeling and collector configuration; this is not evidence that the API is healthy.
+          runbook: docs/runbooks/foundation-monitoring.md#companionapiscrapejobmissing
+
+      - alert: CompanionWorkerScrapeJobMissing
+        expr: absent(up{job="companion-worker"})
+        for: 5m
+        labels:
+          severity: critical
+          component: worker
+        annotations:
+          summary: No companion-worker scrape series exist
+          description: Prometheus has no up series for the companion-worker job for more than 5 minutes. Check the scrape job name, relabeling and collector configuration; this is not evidence that the worker is healthy.
+          runbook: docs/runbooks/foundation-monitoring.md#companionworkerscrapejobmissing
+
+      - alert: CompanionApiHighErrorRate
+        expr: |
+          (
+            sum(rate(companion_http_request_duration_seconds_count{job="companion-api",route!~"/health/live|/health/ready|unmatched",status=~"5.."}[5m]))
+            /
+            sum(rate(companion_http_request_duration_seconds_count{job="companion-api",route!~"/health/live|/health/ready|unmatched"}[5m]))
+          ) > 0.05
+          and
+          sum(increase(companion_http_request_duration_seconds_count{job="companion-api",route!~"/health/live|/health/ready|unmatched"}[5m])) >= 60
+        for: 10m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: Companion API 5xx rate is above 5 percent
+          description: More than 5 percent of observed non-health API requests returned a 5xx status over five minutes, sustained for ten minutes, with at least 60 observations in the window. Check API logs and PostgreSQL connectivity.
+          runbook: docs/runbooks/foundation-monitoring.md#companionapihigherrorrate
+
+      - alert: CompanionDiagnosticQueueStalled
+        expr: max(companion_worker_queue_oldest_ready_age_seconds{job="companion-worker"}) > 300
+        for: 5m
+        labels:
+          severity: warning
+          component: worker
+        annotations:
+          summary: Oldest claimable diagnostic job was enqueued over 5 minutes ago
+          description: The oldest currently claimable diagnostic probe was enqueued more than 300 seconds ago, including any retry backoff already elapsed. This measures queue wait time, not worker health — the worker may be busy, between polls, or the job may have only just become claimable. Check worker logs, scrape health and the dead-letter count before concluding the worker is stalled.
+          runbook: docs/runbooks/foundation-monitoring.md#companiondiagnosticqueuestalled

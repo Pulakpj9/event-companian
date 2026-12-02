@@ -1,0 +1,51 @@
+name: Observability rules
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  prometheus-rules:
+    runs-on: ubuntu-latest
+    env:
+      PROMETHEUS_IMAGE: prom/prometheus:v3.16.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Prometheus image tag exists
+        run: docker manifest inspect "$PROMETHEUS_IMAGE" > /dev/null
+      - name: Check Prometheus rule syntax
+        run: >-
+          docker run --rm
+          -v "$PWD/ops/prometheus:/etc/prometheus:ro"
+          -w /etc/prometheus
+          --entrypoint promtool "$PROMETHEUS_IMAGE"
+          check rules companion.rules.yml
+      - name: Check Prometheus local config
+        run: >-
+          docker run --rm
+          -v "$PWD/ops/prometheus:/etc/prometheus:ro"
+          -w /etc/prometheus
+          --entrypoint promtool "$PROMETHEUS_IMAGE"
+          check config companion.local.yml
+      - name: Run Prometheus rule unit tests
+        run: >-
+          docker run --rm
+          -v "$PWD/ops/prometheus:/etc/prometheus:ro"
+          -w /etc/prometheus
+          --entrypoint promtool "$PROMETHEUS_IMAGE"
+          test rules companion.rules.test.yml
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: Generate Grafana dashboard promtool test spec
+        run: >-
+          node tools/prometheus/dashboard-tests.mjs
+          > "$RUNNER_TEMP/dashboard-tests.json"
+      - name: Run Grafana dashboard query tests
+        run: >-
+          docker run --rm
+          -v "$RUNNER_TEMP/dashboard-tests.json:/tmp/dashboard-tests.json:ro"
+          -w /tmp
+          --entrypoint promtool "$PROMETHEUS_IMAGE"
+          test rules dashboard-tests.json

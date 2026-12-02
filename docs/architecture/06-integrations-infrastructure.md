@@ -166,6 +166,8 @@ Use managed services where they reduce operational burden. Managed database fail
 - Request and provider-call timeouts
 - Auto-scaling based on CPU plus queue depth/latency
 
+The Foundation Dockerfile packages the API, workers and migration command in one pinned, non-root image. The deployment supplies configuration and starts each process separately. The backend CI job includes a smoke step against disposable PostgreSQL for the packaged migration, readiness, docs and worker. Registry publication, image signing and the staging deployment remain setup work. [Release container plan](../implementation-plans/2026-11-24-foundation-release-container.md)
+
 ## 9. CI/CD
 
 Pipeline:

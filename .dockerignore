@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.build.json
+!src/
+!src/**
+!docs/
+docs/**
+!docs/project-progress/
+docs/project-progress/**
+!docs/project-progress/dashboard.html
+!docs/project-progress/tracker.json
+**/.env
+**/.env.*
+**/.npmrc

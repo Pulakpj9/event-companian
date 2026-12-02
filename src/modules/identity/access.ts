@@ -16,6 +16,7 @@ const presets = {
 export const roles = ['admin', 'event_manager', 'check_in_staff', 'marketplace_manager', 'finance'] as const;
 export type Role = typeof roles[number];
 export interface Access { roles: Role[]; permissions: Permission[] }
+export interface WorkspaceActor { userId: string; mfaVerified: boolean }
 
 export function grantedPermissions(access: Access, owner: boolean): Permission[] {
   if (owner) return [...permissions];
@@ -25,4 +26,8 @@ export function grantedPermissions(access: Access, owner: boolean): Permission[]
 export function isPrivileged(access: Access): boolean {
   return access.roles.includes('admin') || access.permissions.some(permission =>
     permission === 'team.manage' || permission === 'events.export' || permission === 'finance.refunds.approve');
+}
+
+export function requiresMfa(access: Access) {
+  return isPrivileged(access) || access.roles.includes('finance') || access.permissions.includes('finance.view');
 }

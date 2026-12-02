@@ -1,0 +1,36 @@
+# Local example Prometheus configuration for the Companion Foundation runtime.
+#
+# Keep companion.rules.yml beside this file and follow the local launch
+# procedure in docs/runbooks/foundation-monitoring.md.
+#
+# Intended for local development and rehearsals only. The metrics listeners
+# bind to loopback, so this collector must run in the same network namespace
+# as the API and worker processes. There are no remote destinations: no
+# remote write, no Alertmanager, no external scrape targets.
+
+global:
+  evaluation_interval: 15s
+
+rule_files:
+  - companion.rules.yml
+
+scrape_configs:
+  - job_name: companion-api
+    metrics_path: /metrics
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ["127.0.0.1:9100"] # API_METRICS_PORT
+  - job_name: companion-worker
+    metrics_path: /metrics
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    static_configs:
+      - targets: ["127.0.0.1:9101"] # WORKER_METRICS_PORT
+  # Enable this job when the separate invitation worker has metrics enabled.
+  # - job_name: companion-invitation-worker
+  #   metrics_path: /metrics
+  #   scrape_interval: 30s
+  #   scrape_timeout: 10s
+  #   static_configs:
+  #     - targets: ["127.0.0.1:9102"] # INVITATION_WORKER_METRICS_PORT
