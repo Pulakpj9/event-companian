@@ -20,4 +20,5 @@ Verify the manifest, run shell syntax and whitespace checks, then run the existi
 
 ## Outcome
 
-Pending hosted verification.
+- The official Trixie slim trial at `c918b1e` passed [Backend CI](https://github.com/Pulakpj9/event-companian/actions/runs/47035879778) and [Observability CI](https://github.com/Pulakpj9/event-companian/actions/runs/47035879857). The checksum-verified report contained zero critical and 54 high findings, all in Debian packages. All 23 bundled npm findings were removed. Four package findings listed Trixie fixes (`apt`, `libapt-pkg7.0`, `libzstd1` and `zlib1g`). Most others were spread across command-line and login packages that Companion does not use.
+- The result changes the design decision. Use the digest-pinned Debian 13 Distroless C++ runtime and copy the exact Node binary from the Debian 13 build stage. It provides glibc, the C++ runtime, certificates and time zone data. Omitting the package manager and login utilities reduces exposure without maintaining a custom package list. The trade-off is a second base image to keep current and a shell-free production image. All documented operations already have Node entry points. Keep the vendor non-root account and check the full image smoke and Trivy report again. [Distroless runtime image](https://github.com/GoogleContainerTools/distroless/tree/main/cc)

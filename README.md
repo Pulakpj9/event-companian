@@ -23,6 +23,8 @@ In another terminal, start `npm run start:worker`. Run `npm run smoke:enqueue` t
 
 Build one image and reuse it for the API, migrations and workers. For local use, inject settings from a Git-ignored `.env.container` file. Set `DATABASE_URL` to an address reachable from the container and keep the default API port of 3000 for the example below. In staging, inject secrets through the deployment platform and give the migration step its own database credentials.
 
+The production image runs as UID and GID `65532`. Invoke the compiled programs with `node` as shown below. Use the deployment platform's debugging tools when you need a shell.
+
 ```sh
 docker build -t companion-backend:local .
 docker run --rm --env-file .env.container companion-backend:local node dist/migrate.js
