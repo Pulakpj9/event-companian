@@ -81,6 +81,7 @@ docker run --detach --name "$api" "${runtime[@]}" --env HOST=127.0.0.1 \
 
 wait_for 'API readiness' curl --fail --silent --max-time 2 --output /dev/null "$API_BASE/health/ready"
 docker exec "$api" node -e "require('node:assert/strict').notEqual(process.getuid(), 0)"
+docker exec "$api" node -e "require('node:assert/strict').equal(require('node:fs').existsSync('/usr/local/lib/node_modules/npm/package.json'), false)"
 node --input-type=module <<'NODE'
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
